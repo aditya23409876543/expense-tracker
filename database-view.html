@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Database Viewer - Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex justify-between items-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Database Viewer</h1>
+            <a href="index.html" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded">Back to App</a>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6 mb-8">
+            <h2 class="text-xl font-semibold mb-4">Stored Data</h2>
+            <div id="database-content" class="space-y-6">
+                <!-- Data will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function formatValue(value) {
+            if (value === null) return 'null';
+            if (value === undefined) return 'undefined';
+            if (Array.isArray(value)) return `[${value.join(', ')}]`;
+            if (typeof value === 'object') {
+                if (value instanceof Date) return value.toLocaleString();
+                if (value.seconds !== undefined && value.nanoseconds !== undefined) {
+                    // Format Firebase timestamp
+                    return new Date(value.seconds * 1000).toLocaleString();
+                }
+                return JSON.stringify(value, null, 2);
+            }
+            return value.toString();
+        }
+
+        function createTable(data, title) {
+            const table = document.createElement('div');
+            table.className = 'overflow-x-auto';
+            
+            let html = `
+                <h3 class="text-lg font-medium text-gray-900 mb-3">${title}</h3>
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+            `;
+
+            for (const [id, value] of Object.entries(data)) {
+                html += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${id}</td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            <pre class="whitespace-pre-wrap">${formatValue(value)}</pre>
+                        </td>
+                    </tr>
+                `;
+            }
+
+            html += `
+                    </tbody>
+                </table>
+            `;
+
+            table.innerHTML = html;
+            return table;
+        }
+
+        function displayDatabaseContent() {
+            const container = document.getElementById('database-content');
+            container.innerHTML = ''; // Clear existing content
+
+            // Get data from localStorage
+            const KEY = 'fake_expense_db_v1';
+            let dbData;
+            try {
+                const raw = localStorage.getItem(KEY);
+                dbData = raw ? JSON.parse(raw) : { expenseGroups: {} };
+            } catch (e) {
+                container.innerHTML = `<div class="text-red-500">Error loading database: ${e.message}</div>`;
+                return;
+            }
+
+            // Display Groups
+            if (dbData.expenseGroups && Object.keys(dbData.expenseGroups).length > 0) {
+                const groupsTable = createTable(dbData.expenseGroups, 'Expense Groups');
+                container.appendChild(groupsTable);
+
+                // Display Transactions for each group
+                for (const [groupId, groupData] of Object.entries(dbData.expenseGroups)) {
+                    if (groupData.transactions && Object.keys(groupData.transactions).length > 0) {
+                        const transactionsTable = createTable(
+                            groupData.transactions,
+                            `Transactions for Group: ${groupData.groupName || groupId}`
+                        );
+                        container.appendChild(transactionsTable);
+                    }
+                }
+            } else {
+                container.innerHTML += `
+                    <div class="text-gray-500 text-center py-4">
+                        No data in database yet. Try creating some expense groups and transactions first.
+                    </div>
+                `;
+            }
+        }
+
+        // Initial display
+        displayDatabaseContent();
+
+        // Refresh button
+        const refreshButton = document.createElement('button');
+        refreshButton.className = 'bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded mt-4';
+        refreshButton.textContent = 'Refresh Data';
+        refreshButton.onclick = displayDatabaseContent;
+        document.querySelector('.mb-8').appendChild(refreshButton);
+    </script>
+</body>
+</html>

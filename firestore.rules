@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Common helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isGroupMember(groupData) {
+      return isSignedIn() && 
+        (groupData.members.hasAny([request.auth.uid]));
+    }
+
+    // Expense Groups Collection
+    match /artifacts/{appId}/public/data/expenseGroups/{groupId} {
+      allow create: if isSignedIn();
+      allow read: if isSignedIn() && 
+        resource.data.members.hasAny([request.auth.uid]);
+      allow update: if isSignedIn() && 
+        resource.data.members.hasAny([request.auth.uid]);
+      
+      // Transactions Subcollection
+      match /transactions/{transactionId} {
+        allow read: if isSignedIn() && 
+          get(/databases/$(database)/documents/artifacts/$(appId)/public/data/expenseGroups/$(groupId))
+            .data.members.hasAny([request.auth.uid]);
+        allow write: if isSignedIn() && 
+          get(/databases/$(database)/documents/artifacts/$(appId)/public/data/expenseGroups/$(groupId))
+            .data.adminId == request.auth.uid;
+      }
+    }
+  }
+}
